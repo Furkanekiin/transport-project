@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Ulaşım Yönetim Sistemi</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        body { background-color: #f4f6f9; }
+        .sidebar { height: 100vh; background-color: #212529; padding-top: 20px; position: fixed; width: 240px; }
+        .nav-pills .nav-link { color: #dbdbdb; margin-bottom: 8px; border-radius: 4px; text-align: left; }
+        .nav-pills .nav-link.active { background-color: #0d6efd; color: white; }
+        .main-content { margin-left: 260px; padding: 30px; }
+        .card { border: none; box-shadow: 0 0 10px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+
+    <!-- Sol Sabit Menü -->
+    <div class="sidebar d-flex flex-column p-3">
+        <h5 class="text-white text-center fw-bold mb-4">Ulaşım GM Müdürlüğü</h5>
+        <div class="nav flex-column nav-pills" role="tablist">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-durum" type="button" onclick="loadData()">📊 Araç Durum Listesi</button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-atama" type="button" onclick="loadData()">🔄 Sürücü Görev Atama</button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-arac" type="button" onclick="loadData()">🚗 Araç Yönetimi</button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-surucu" type="button" onclick="loadData()">👤 Sürücü Yönetimi</button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-guzergah" type="button" onclick="loadData()">📍 Güzergah Yönetimi</button>
+            <a href="/logout" class="nav-link text-danger mt-5">🚪 Güvenli Çıkış</a>
+        </div>
+    </div>
+
+    <!-- Sağ Panel Alanları -->
+    <div class="main-content">
+        <div class="tab-content">
+            
+            <!-- PANEL 1: Resmi Araç Durum Listesi (İptal Sütunu Eklendi) -->
+            <div class="tab-pane fade show active" id="tab-durum">
+                <h4 class="mb-4 fw-bold text-secondary">Resmi Araç Görev ve Durum Çizelgesi</h4>
+                <div class="card p-4">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Plaka</th><th>Marka/Model</th><th>Görevli Sürücü</th><th>Aktif Güzergah</th><th>Durum</th><th>Görev Zamanı</th><th>Operasyon</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-status-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- PANEL 2: Sürücü Görev Atama -->
+            <div class="tab-pane fade" id="tab-atama">
+                <h4 class="mb-4 fw-bold text-secondary">Sürücü Görev Atama Operasyonu</h4>
+                <div class="card p-4 mb-4" style="max-width: 700px;">
+                    <h5>Yeni Görev Emri Oluştur</h5>
+                    <form action="/atamalar" method="POST">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Sürücü Personel</label>
+                                <select name="driver_id" id="select-driver" class="form-control" required></select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Görev Aracı</label>
+                                <select name="vehicle_id" id="select-vehicle" class="form-control" required></select>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Giriş Tarih/Saat</label>
+                                <input name="start_time" type="datetime-local" class="form-control" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Çıkış Tarih/Saat</label>
+                                <input name="end_time" type="datetime-local" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Planlanan Resmi Güzergah</label>
+                            <select name="route_info" id="select-route" class="form-control" required></select>
+                        </div>
+                        <button class="btn btn-warning w-100 fw-bold">Görev Atamasını Gerçekleştir</button>
+                    </form>
+                </div>
+
+                <div class="card p-4">
+                    <h5>Son Atanan Görevlerin Resmi Listesi</h5>
+                    <table class="table table-striped table-hover align-middle mt-2">
+                        <thead class="table-secondary">
+                            <tr>
+                                <th>Sürücü Personel</th><th>Araç Bilgisi</th><th>Atanan Güzergah</th><th>Giriş / Çıkış Tarihi ve Saati</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mgmt-assignment-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- PANEL 3: Araç Kayıt ve Listeleme -->
+            <div class="tab-pane fade" id="tab-arac">
+                <h4 class="mb-4 fw-bold text-secondary">Araç Filo Yönetimi</h4>
+                <div class="card p-4 mb-4" style="max-width: 600px;">
+                    <h5>Sisteme Yeni Araç Ekle</h5>
+                    <form action="/araclar" method="POST">
+                        <div class="mb-2">
+                            <input name="lp" class="form-control" placeholder="Plaka Girişi (Örn: 34 ABC 123)" pattern="\d{2}\s[A-Z]{1,3}\s\d{3,4}" title="Lütfen '34 ABC 123' formatında boşluklu giriniz." required>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col">
+                                <select name="brand" id="brandSel" class="form-control" onchange="updateModels()" required>
+                                    <option value="">Marka Seçiniz</option>
+                                    <option value="Ford">Ford</option>
+                                    <option value="Mercedes-Benz">Mercedes-Benz</option>
+                                    <option value="Fiat">Fiat</option>
+                                    <option value="Isuzu">Isuzu</option>
+                                </select>
+                            </div>
+                            <div class="col">
+                                <select name="model" id="modelSel" class="form-control" required>
+                                    <option value="">Önce Marka Seçin</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col"><input name="cap" type="number" class="form-control" placeholder="Kapasite" required></div>
+                            <div class="col">
+                                <select name="req_level" class="form-control">
+                                    <option value="B">B (Otomobil)</option>
+                                    <option value="C">C (Kamyon)</option>
+                                    <option value="D">D (Otobüs)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button class="btn btn-success w-100">Aracı Kaydet</button>
+                    </form>
+                </div>
+                <div class="card p-4">
+                    <h5>Kayıtlı Filo Listesi</h5>
+                    <table class="table table-bordered mt-2">
+                        <thead><tr><th>Plaka</th><th>Marka/Model</th><th>Sınıf</th><th>İşlem</th></tr></thead>
+                        <tbody id="mgmt-vehicle-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- PANEL 4: Sürücü Yönetimi ve Güncelleme -->
+            <div class="tab-pane fade" id="tab-surucu">
+                <h4 class="mb-4 fw-bold text-secondary">Sürücü Personel Kartları</h4>
+                <div class="card p-4 mb-4" style="max-width: 600px;">
+                    <h5>Yeni Sürücü Personel Kaydı</h5>
+                    <form action="/suruculer" method="POST">
+                        <div class="row g-2 mb-2">
+                            <div class="col"><input name="fn" class="form-control" placeholder="Adı" required></div>
+                            <div class="col"><input name="ln" class="form-control" placeholder="Soyadı" required></div>
+                        </div>
+                        <div class="mb-3"><input name="no" class="form-control" placeholder="Ehliyet Sicil No" required></div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Ehliyet Sınıf Yetkinliği</label>
+                            <select name="level" class="form-control">
+                                <option value="B">B Sınıfı Yetkinlik</option>
+                                <option value="C">C Sınıfı Yetkinlik</option>
+                                <option value="D">D Sınıfı Yetkinlik</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary w-100">Personeli Kaydet</button>
+                    </form>
+                </div>
+                <div class="card p-4">
+                    <h5>Aktif Sürücü Personel Listesi</h5>
+                    <table class="table table-bordered mt-2">
+                        <thead><tr><th>Ad Soyad</th><th>Ehliyet No</th><th>Ehliyet Sınıfı</th><th>İşlem</th></tr></thead>
+                        <tbody id="mgmt-driver-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- PANEL 5: Güzergah Yönetimi -->
+            <div class="tab-pane fade" id="tab-guzergah">
+                <h4 class="mb-4 fw-bold text-secondary">Resmi Hat ve Güzergah Yönetimi</h4>
+                <div class="card p-4 mb-4" style="max-width: 600px;">
+                    <h5>Sisteme Yeni Güzergah Tanımla</h5>
+                    <form action="/guzergahlar" method="POST">
+                        <div class="mb-2"><input name="route_name" class="form-control" placeholder="Hat/Güzergah Adı (Örn: Havalimanı Ekspres)" required></div>
+                        <div class="row g-2 mb-2">
+                            <div class="col"><input name="start_point" class="form-control" placeholder="Başlangıç Noktası" required></div>
+                            <div class="col"><input name="end_point" class="form-control" placeholder="Bitiş Noktası" required></div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col"><input name="distance" type="number" step="0.1" class="form-control" placeholder="Mesafe (KM)" required></div>
+                            <div class="col"><input name="duration" type="number" class="form-control" placeholder="Tahmini Süre (Dakika)" required></div>
+                        </div>
+                        <button class="btn btn-info text-white w-100 fw-bold">Güzergahı Kaydet</button>
+                    </form>
+                </div>
+                <div class="card p-4">
+                    <h5>Aktif Hat & Güzergah Listesi</h5>
+                    <table class="table table-striped table-hover mt-2">
+                        <thead class="table-secondary">
+                            <tr><th>Güzergah Tanımı</th><th>Başlangıç / Bitiş</th><th>Mesafe</th><th>Süre</th><th>Durum</th><th>İşlem</th></tr>
+                        </thead>
+                        <tbody id="mgmt-route-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const brandModels = {
+            "Ford": ["Transit", "Custom", "F-Max"],
+            "Mercedes-Benz": ["Sprinter", "Vito", "Conecto"],
+            "Fiat": ["Ducato", "Doblo"],
+            "Isuzu": ["Novociti", "Turkuaz"]
+        };
+
+        function updateModels() {
+            const brand = document.getElementById('brandSel').value;
+            const modelSel = document.getElementById('modelSel');
+            if(!brand) { modelSel.innerHTML = "<option>Önce Marka Seçin</option>"; return; }
+            modelSel.innerHTML = brandModels[brand].map(m => `<option value="${m}">${m}</option>`).join('');
+        }
+
+        async function loadData() {
+            const [vRes, dRes, rRes, aRes] = await Promise.all([
+                fetch('/api/araclar'), 
+                fetch('/api/suruculer'), 
+                fetch('/api/guzergahlar'),
+                fetch('/api/atamalar')
+            ]);
+            
+            const vehicles = await vRes.json();
+            const drivers = await dRes.json();
+            const routes = await rRes.json();
+            const assignments = await aRes.json();
+
+            // Panel 1: Resmi Araç Durum Listesi (İptal Operasyonu Entegre Edildi)
+            document.getElementById('table-status-body').innerHTML = vehicles.map(x => {
+                let statusBadge = '<span class="badge bg-success">Müsait</span>';
+                let actionButton = '<span class="text-muted">-</span>';
+                
+                if (x.current_status === 'Görevde') {
+                    statusBadge = '<span class="badge bg-warning text-dark">Görevde</span>';
+                    actionButton = `<button onclick="cancelAssignment(${x.assignment_id})" class="btn btn-sm btn-outline-danger py-0 px-2 fw-bold">Görevi İptal Et</button>`;
+                }
+                
+                let driverText = x.driver_name ? x.driver_name : '<span class="text-muted">-</span>';
+                let routeText = x.route_info ? x.route_info : '<span class="text-muted">-</span>';
+                let timeText = '-';
+                if (x.start_time && x.end_time) {
+                    const start = new Date(x.start_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                    const end = new Date(x.end_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                    timeText = `${start} - ${end}`;
+                }
+                return `<tr><td>${x.license_plate}</td><td>${x.brand} ${x.model}</td><td>${driverText}</td><td>${routeText}</td><td>${statusBadge}</td><td>${timeText}</td><td>${actionButton}</td></tr>`;
+            }).join('');
+
+            // Panel 2: Sürücü Görev Atama
+            document.getElementById('select-driver').innerHTML = drivers.map(d => `<option value="${d.id}">${d.first_name} ${d.last_name} (${d.license_level})</option>`).join('');
+            document.getElementById('select-vehicle').innerHTML = vehicles.map(v => `<option value="${v.id}">${v.license_plate} - ${v.brand} (${v.required_license_level})</option>`).join('');
+            document.getElementById('select-route').innerHTML = routes.map(r => `<option value="${r.route_name}">${r.route_name} (${r.distance_km} KM)</option>`).join('');
+
+            document.getElementById('mgmt-assignment-body').innerHTML = assignments.map(a => {
+                const sTime = new Date(a.start_time).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+                const eTime = new Date(a.end_time).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+                return `<tr><td class="fw-bold text-dark">${a.first_name} ${a.last_name}</td><td><span class="badge bg-primary">${a.license_plate}</span> <small class="text-muted">${a.brand} ${a.model}</small></td><td>${a.route_info}</td><td class="small text-secondary">${sTime} ➔ ${eTime}</td></tr>`;
+            }).join('');
+
+            // Panel 3: Araç Yönetim Listesi
+            document.getElementById('mgmt-vehicle-body').innerHTML = vehicles.map(v => `<tr><td>${v.license_plate}</td><td>${v.brand} ${v.model}</td><td>${v.required_license_level}</td><td><button onclick="deleteVehicle(${v.id})" class="btn btn-sm btn-danger">Sil</button></td></tr>`).join('');
+
+            // Panel 4: Sürücü Yönetim Listesi
+            document.getElementById('mgmt-driver-body').innerHTML = drivers.map(d => `
+                <tr>
+                    <td>${d.first_name} ${d.last_name}</td><td>${d.license_number}</td>
+                    <td>
+                        <select onchange="updateDriverLicense(${d.id}, this.value)" class="form-select form-select-sm d-inline-block w-auto">
+                            <option value="B" ${d.license_level === 'B' ? 'selected' : ''}>B</option>
+                            <option value="C" ${d.license_level === 'C' ? 'selected' : ''}>C</option>
+                            <option value="D" ${d.license_level === 'D' ? 'selected' : ''}>D</option>
+                        </select>
+                    </td>
+                    <td><button onclick="deleteDriver(${d.id})" class="btn btn-sm btn-danger">Sil</button></td>
+                </tr>
+            `).join('');
+
+            // Panel 5: Güzergah Yönetim Listesi
+            document.getElementById('mgmt-route-body').innerHTML = routes.map(r => `<tr><td class="fw-bold">${r.route_name}</td><td class="small">${r.start_point} ➔ ${r.end_point}</td><td>${r.distance_km} KM</td><td>${r.est_duration_min} Dk</td><td><span class="badge bg-success">${r.status}</span></td><td><button onclick="deleteRoute(${r.id})" class="btn btn-sm btn-outline-danger">Sil</button></td></tr>`).join('');
+        }
+
+        // Canlı Görev İptal Etme Fonksiyonu (YENİ)
+        async function cancelAssignment(id) {
+            if(confirm("Bu resmi görevi erken sonlandırmak (iptal etmek) istediğinize emin misiniz?")) {
+                await fetch(`/api/atamalar/${id}`, { method: 'DELETE' });
+                loadData();
+            }
+        }
+
+        async function deleteVehicle(id) { if(confirm("Aracı silmek istediğinize emin misiniz?")) { await fetch(`/api/araclar/${id}`, { method: 'DELETE' }); loadData(); } }
+        async function deleteDriver(id) { if(confirm("Sürücüyü silmek istediğinize emin misiniz?")) { await fetch(`/api/suruculer/${id}`, { method: 'DELETE' }); loadData(); } }
+        async function deleteRoute(id) { if(confirm("Bu hattı silmek istediğinize emin misiniz?")) { await fetch(`/api/guzergahlar/${id}`, { method: 'DELETE' }); loadData(); } }
+
+        async function updateDriverLicense(id, newLevel) {
+            await fetch('/api/suruculer/update-license', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id, level: newLevel })
+            });
+            loadData();
+        }
+
+        loadData();
+    </script>
+</body>
+</html>
